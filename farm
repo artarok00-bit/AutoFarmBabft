@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local points = {
 	Vector3.new(-61, 53, 1121),
@@ -22,6 +23,8 @@ local points = {
 local active = false
 local flyConnection
 local noclipConn
+local farmKey = Enum.KeyCode.LeftAlt
+local waitingForKey = false
 
 local NEON_GREEN = Color3.fromRGB(0, 255, 120)
 local PURPLE = Color3.fromRGB(180, 60, 255)
@@ -34,12 +37,11 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = game:GetService("CoreGui")
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 160, 0, 60)
+Main.Size = UDim2.new(0, 180, 0, 100)
 Main.Position = UDim2.new(0, 50, 0, 50)
 Main.BackgroundColor3 = BG
 Main.BorderSizePixel = 0
-Main.Active = true
-Main.Draggable = true
+Main.Active = false
 Main.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -56,6 +58,7 @@ local TitleBar = Instance.new("Frame")
 TitleBar.Size = UDim2.new(1, 0, 0, 22)
 TitleBar.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
 TitleBar.BorderSizePixel = 0
+TitleBar.Active = true
 TitleBar.Parent = Main
 
 local TitleCorner = Instance.new("UICorner")
@@ -111,16 +114,22 @@ local CloseCorner = Instance.new("UICorner")
 CloseCorner.CornerRadius = UDim.new(0, 5)
 CloseCorner.Parent = CloseBtn
 
+local Body = Instance.new("Frame")
+Body.Size = UDim2.new(1, 0, 1, -22)
+Body.Position = UDim2.new(0, 0, 0, 22)
+Body.BackgroundTransparency = 1
+Body.Parent = Main
+
 local FarmBtn = Instance.new("TextButton")
-FarmBtn.Size = UDim2.new(1, 0, 0, 38)
-FarmBtn.Position = UDim2.new(0, 0, 0, 22)
+FarmBtn.Size = UDim2.new(1, 0, 0, 34)
+FarmBtn.Position = UDim2.new(0, 0, 0, 0)
 FarmBtn.BackgroundColor3 = Color3.fromRGB(12, 18, 14)
 FarmBtn.BorderSizePixel = 0
-FarmBtn.Text = "OFF"
+FarmBtn.Text = "OFF [LAlt]"
 FarmBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 FarmBtn.Font = Enum.Font.GothamBold
-FarmBtn.TextSize = 14
-FarmBtn.Parent = Main
+FarmBtn.TextSize = 12
+FarmBtn.Parent = Body
 
 local FarmCorner = Instance.new("UICorner")
 FarmCorner.CornerRadius = UDim.new(0, 10)
@@ -140,11 +149,41 @@ FarmGrad.Color = ColorSequence.new({
 })
 FarmGrad.Parent = FarmBtn
 
+local HotkeyBtn = Instance.new("TextButton")
+HotkeyBtn.Size = UDim2.new(1, 0, 0, 24)
+HotkeyBtn.Position = UDim2.new(0, 0, 0, 38)
+HotkeyBtn.BackgroundColor3 = Color3.fromRGB(12, 18, 14)
+HotkeyBtn.BorderSizePixel = 0
+HotkeyBtn.Text = "HOTKEY: LAlt"
+HotkeyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+HotkeyBtn.Font = Enum.Font.GothamBold
+HotkeyBtn.TextSize = 11
+HotkeyBtn.Parent = Body
+
+local HotkeyCorner = Instance.new("UICorner")
+HotkeyCorner.CornerRadius = UDim.new(0, 8)
+HotkeyCorner.Parent = HotkeyBtn
+
+local HotkeyStroke = Instance.new("UIStroke")
+HotkeyStroke.Color = NEON_GREEN
+HotkeyStroke.Thickness = 1.2
+HotkeyStroke.Transparency = 0.3
+HotkeyStroke.Parent = HotkeyBtn
+
+local HotkeyGrad = Instance.new("UIGradient")
+HotkeyGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, PURPLE),
+	ColorSequenceKeypoint.new(0.5, NEON_GREEN),
+	ColorSequenceKeypoint.new(1.0, PURPLE),
+})
+HotkeyGrad.Parent = HotkeyBtn
+
 local offset = 0
 RunService.RenderStepped:Connect(function(dt)
 	offset = (offset + dt * 0.25) % 1
 	TitleGrad.Offset = Vector2.new(offset, 0)
 	FarmGrad.Offset = Vector2.new(offset, 0)
+	HotkeyGrad.Offset = Vector2.new(offset, 0)
 end)
 
 local minimized = false
@@ -154,11 +193,11 @@ MinBtn.MouseButton1Click:Connect(function()
 	minimized = not minimized
 	if minimized then
 		oldSize = Main.Size
-		Main.Size = UDim2.new(0, 160, 0, 22)
-		FarmBtn.Visible = false
+		Main.Size = UDim2.new(0, 180, 0, 22)
+		Body.Visible = false
 	else
-		Main.Size = oldSize or UDim2.new(0, 160, 0, 60)
-		FarmBtn.Visible = true
+		Main.Size = oldSize or UDim2.new(0, 180, 0, 100)
+		Body.Visible = true
 	end
 end)
 
@@ -307,15 +346,47 @@ end
 FarmBtn.MouseButton1Click:Connect(function()
 	active = not active
 	if active then
-		FarmBtn.Text = "ON"
+		FarmBtn.Text = "ON [" .. farmKey.Name .. "]"
 		FarmStroke.Color = PURPLE
 		MainStroke.Color = PURPLE
 		startNoclip()
 		task.spawn(runFarm)
 	else
-		FarmBtn.Text = "OFF"
+		FarmBtn.Text = "OFF [" .. farmKey.Name .. "]"
 		FarmStroke.Color = NEON_GREEN
 		MainStroke.Color = NEON_GREEN
 		releaseAll()
+	end
+end)
+
+-- ===== СМЕНА ХОТКЕЯ =====
+HotkeyBtn.MouseButton1Click:Connect(function()
+	waitingForKey = true
+	HotkeyBtn.Text = "PRESS KEY..."
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if waitingForKey then
+		waitingForKey = false
+		farmKey = input.KeyCode
+		HotkeyBtn.Text = "HOTKEY: " .. farmKey.Name
+		FarmBtn.Text = (active and "ON [" or "OFF [") .. farmKey.Name .. "]"
+		return
+	end
+	if input.KeyCode == farmKey then
+		active = not active
+		if active then
+			FarmBtn.Text = "ON [" .. farmKey.Name .. "]"
+			FarmStroke.Color = PURPLE
+			MainStroke.Color = PURPLE
+			startNoclip()
+			task.spawn(runFarm)
+		else
+			FarmBtn.Text = "OFF [" .. farmKey.Name .. "]"
+			FarmStroke.Color = NEON_GREEN
+			MainStroke.Color = NEON_GREEN
+			releaseAll()
+		end
 	end
 end)
